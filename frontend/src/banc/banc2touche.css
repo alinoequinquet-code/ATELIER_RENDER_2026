@@ -145,6 +145,9 @@ textarea.in{min-height:110px;resize:vertical;line-height:1.45}
 .c-line{fill:none;stroke:var(--lines);stroke-width:.1} .c-dash{fill:none;stroke:var(--lines);stroke-width:.1;stroke-dasharray:.45 .35}
 .zl{font:700 condensed .62px var(--display);letter-spacing:.03px;fill:var(--lines);opacity:.55;text-anchor:middle;pointer-events:none}
 .zl.on{opacity:1;font-size:.72px}
+.zn{fill:none;stroke:var(--lines);stroke-opacity:.34;stroke-width:.07;stroke-linejoin:round;pointer-events:none}
+.c3d .zn{fill:rgba(255,255,255,.04);stroke-opacity:.5;stroke-width:.08}
+.c3d .zn.on{fill:color-mix(in srgb,var(--gold) 62%,transparent);stroke:var(--gold);stroke-opacity:1;stroke-width:.16}
 .mk{fill:var(--pass);stroke:var(--goal);stroke-width:.1;pointer-events:none}
 .dt{stroke:var(--lines);stroke-width:.07}
 .dt.win{fill:var(--good)} .dt.lose{fill:var(--bad)} .dt.off{fill:none;stroke:var(--lines);stroke-width:.11}
@@ -528,13 +531,14 @@ h2.sect{margin-top:8px;padding-top:14px;border-top:2px solid var(--line)}
 .gz.stat .n{font:800 condensed .27px var(--display)}
 .gz.stat .s{font:600 .076px var(--body)}
 .c3d{position:relative;width:100%;min-height:0;display:flex;align-items:center;justify-content:center}
-.c3d-floor{width:88%;transform-origin:50% 50%;filter:drop-shadow(0 24px 16px rgba(0,0,0,.5))}
+.c3d-floor{width:94%;transform-origin:50% 50%;filter:drop-shadow(0 24px 16px rgba(0,0,0,.5))}
 .c3d-floor .court{display:block;width:100%;height:auto;border-radius:10px}
 .c3d.off{opacity:.3;pointer-events:none}
 .mk-sh{fill:#000;opacity:.35;pointer-events:none}
-.mk.ball{stroke:#fff;stroke-width:.12}
+.mk.ball{fill:none;stroke:#fff;stroke-width:.11}
 .court.tilt{transform:perspective(1150px) rotateX(30deg);transform-origin:50% 58%;filter:drop-shadow(0 16px 10px rgba(0,0,0,.3))}
-.c3d .zl{opacity:.82}
+.c3d .zl{opacity:.9;font-size:.8px}
+.c3d .zl.on{font-size:.9px;fill:#fff}
 .gres{background-image:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 48%);text-shadow:0 2px 0 rgba(0,0,0,.2);margin-bottom:6px}
 .gres.good{box-shadow:0 6px 0 color-mix(in srgb,var(--good) 62%,#000),0 14px 18px rgba(0,0,0,.2)}
 .gres.bad{box-shadow:0 6px 0 color-mix(in srgb,var(--bad) 62%,#000),0 14px 18px rgba(0,0,0,.2)}

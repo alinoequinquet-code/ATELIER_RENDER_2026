@@ -34,15 +34,31 @@ const TYPEL={shot:'Tir',loss:'Perte de balle',rec:'Récupération',ast:'Passe d�
 const PH=[['placed','Placée','Attaque placée'],['ca','Contre-attaque','Contre-attaque (1re vague)'],['second','Montée de balle','Montée de balle (2e vague)'],['quick','Engagement rapide','Engagement rapide'],['seven','7 m','Jet de 7m'],['empty','Cage vide','Cage vide']];
 const PHS=Object.fromEntries(PH.map(p=>[p[0],p[1]])), PHL=Object.fromEntries(PH.map(p=>[p[0],p[2]]));
 const DEFS=['0-6','1-5','3-2-1','3-3','4-2','5+1','4+2','Homme à homme','Autre'];
-const ZONES=[['AIL-G','Aile gauche',1.3,3.4],['6M-G','6 m gauche',5.2,7.6],['6M-C','6 m centre',10,8.1],['6M-D','6 m droite',14.8,7.6],['AIL-D','Aile droite',18.7,3.4],['9M-G','9 m gauche',4.2,11],['9M-C','9 m centre',10,11.2],['9M-D','9 m droite',15.8,11],['LOIN','Tir lointain',10,13.7],['7M','Jet de 7 m',10,7]];
+// Espaces de tir sur le terrain (tableau du coach) : ailes, 1/2 et 5/6, puis du but vers le fond : pivot, traverse, au près, loin
+const ZONES=[['ALG','Aile gauche',1.25,1.62],['E12','Espace 1/2',1.55,4.95],['PVT','Pivot',10,2.95],['TRAV','Traverse',10,5.62],['PRES','Au près',10,8.3],['LOIN','Loin',10,11.9],['E56','Espace 5/6',18.45,4.95],['ALD','Aile droite',18.75,1.62],['7M','Jet de 7 m',10,7]];
 const ZL=Object.fromEntries(ZONES.map(z=>[z[0],z[1]]));
+const ZS={ALG:'ALG',E12:'1/2',PVT:'Pvt',TRAV:'Traverse',PRES:'Au près',LOIN:'Loin',E56:'5/6',ALD:'ALD','7M':'7 m'};
+// Limites : angles (degrés, depuis le poteau) des ailes et des espaces 1/2 et 5/6 ; distances (m) pivot / traverse / au près / loin
+const ZG={t1:22,t2:41,r0:4.5,r1:7,r2:9};
+const Z_OLD={'AIL-G':'ALG','AIL-D':'ALD','6M-G':'E12','6M-D':'E56','6M-C':'PRES','9M-G':'LOIN','9M-C':'LOIN','9M-D':'LOIN'};
+const ZPATH=(()=>{const rad=a=>a*Math.PI/180,f=n=>+n.toFixed(3),{t1,t2,r0,r1,r2}=ZG;
+  const pt=(r,a,right)=>{const x=8.5-r*Math.cos(rad(a));return f(right?20-x:x)+' '+f(r*Math.sin(rad(a)))};
+  const sl=(a,right)=>(right?20:0)+' '+f(8.5*Math.tan(rad(a)));
+  const wing=right=>{const e=right?16:4;return `M${e} 0L${right?20:0} 0L${sl(t1,right)}L${pt(r0,t1,right)}A${r0} ${r0} 0 0 ${right?0:1} ${e} 0Z`};
+  const side=right=>`M${pt(r0,t1,right)}L${sl(t1,right)}L${sl(t2,right)}L${pt(r0,t2,right)}A${r0} ${r0} 0 0 ${right?0:1} ${pt(r0,t1,right)}Z`;
+  const band=(a,b)=>`M${pt(a,t2)}L${pt(b,t2)}A${b} ${b} 0 0 0 8.5 ${b}L11.5 ${b}A${b} ${b} 0 0 0 ${pt(b,t2,1)}L${pt(a,t2,1)}A${a} ${a} 0 0 1 11.5 ${a}L8.5 ${a}A${a} ${a} 0 0 1 ${pt(a,t2)}Z`;
+  return{ALG:wing(0),E12:side(0),PVT:`M4 0A${r0} ${r0} 0 0 0 8.5 ${r0}L11.5 ${r0}A${r0} ${r0} 0 0 0 16 0Z`,TRAV:band(r0,r1),PRES:band(r1,r2),
+    LOIN:`M${pt(r2,t2)}L${sl(t2)}L0 14.4L20 14.4L${sl(t2,1)}L${pt(r2,t2,1)}A${r2} ${r2} 0 0 1 11.5 ${r2}L8.5 ${r2}A${r2} ${r2} 0 0 1 ${pt(r2,t2)}Z`,E56:side(1),ALD:wing(1)}})();
+// Dessin des espaces sur le terrain : sel = espace choisi (saisie), sinon simples contours
+function zoneShapes(sel,names){return Object.keys(ZPATH).map(k=>`<path class="zn ${sel===k?'on':''}" d="${ZPATH[k]}"/>`).join('')+(names?ZONES.filter(z=>z[0]!=='7M').map(z=>`<text class="zl ${sel===z[0]?'on':''}" x="${z[2]}" y="${z[3]}">${ZS[z[0]]}</text>`).join(''):'')}
+const zfix=m=>{if(m&&Array.isArray(m.events))m.events.forEach(e=>{if(e.zone&&!ZL[e.zone])e.zone=e.x!=null&&e.y!=null?zoneAt(e.x,e.y):(Z_OLD[e.zone]||null)});return m};
 // Zones dans le but, notées vue du tireur
 const GZ=[['HG','Haut gauche'],['MG','Milieu gauche'],['BG','Bas gauche'],['HD','Haut droite'],['MD','Milieu droite'],['BD','Bas droite'],['SOUS','Sous le gardien'],['CONT','Contournement'],['LOB','Lob']];
 const GZ6=[['HG','HD'],['MG','MD'],['BG','BD']],GZX=['SOUS','CONT','LOB'];
 // Le but vu de face, vue du tireur : 3 colonnes, les tirs particuliers au milieu (lob au-dessus du gardien, sous le gardien en bas)
 const GZ3=[['HG','LOB','HD'],['MG','CONT','MD'],['BG','SOUS','BD']];
 const gz3=view=>view==='gk'?GZ3.map(r=>r.slice().reverse()):GZ3;
-const C3D={a:38,p:1150};
+const C3D={a:30,p:1150};
 const GZL=Object.fromEntries(GZ);
 const GZT={HG:'en haut à gauche',MG:'à mi-hauteur à gauche',BG:'en bas à gauche',HD:'en haut à droite',MD:'à mi-hauteur à droite',BD:'en bas à droite',LOB:'en lob',CONT:'en contournant le gardien',SOUS:'sous le gardien'};
 const GZ_OLD={1:'HG',2:'LOB',3:'HD',4:'MG',5:'SOUS',6:'MD',7:'BG',8:'SOUS',9:'BD'};
@@ -54,11 +70,12 @@ const NTAGS=['Attaque','Défense','Gardien','Adversaire','À revoir'];
 const HALFL={1:'1re mi-temps',2:'2e mi-temps'};
 
 function zoneAt(x,y){
-  const px=Math.max(8.5,Math.min(11.5,x)), d=Math.hypot(x-px,Math.max(0,y));
-  if(y<5.2&&d<9.8&&(x<4.6||x>15.4)) return x<10?'AIL-G':'AIL-D';
-  if(d<9) return x<8?'6M-G':(x>12?'6M-D':'6M-C');
-  if(d<12.5) return x<7.3?'9M-G':(x>12.7?'9M-D':'9M-C');
-  return 'LOIN';
+  const right=x>10,xm=right?20-x:x,dx=Math.max(0,8.5-xm),yy=Math.max(0,y),d=Math.hypot(dx,yy);
+  if(d<ZG.r0)return 'PVT';
+  const a=dx>0?Math.atan2(yy,dx)*180/Math.PI:90;
+  if(a<ZG.t1)return right?'ALD':'ALG';
+  if(a<ZG.t2)return right?'E56':'E12';
+  return d<ZG.r1?'TRAV':d<ZG.r2?'PRES':'LOIN';
 }
 
 /* ---------- Modèle ---------- */
@@ -76,7 +93,7 @@ function normalize(m){
   if(!m.lineup||typeof m.lineup!=='object')m.lineup={};
   if(!SIDEL[m.side])m.side='dom';
   m.events.forEach(e=>{if(e.cage!=null&&!GZL[e.cage])e.cage=GZ_OLD[+e.cage]||null});
-  return m;
+  return zfix(m);
 }
 /* ---------- État ---------- */
 const PHASES=[
@@ -121,7 +138,7 @@ function upsertIdx(m){
   const i=IDX.findIndex(x=>x.id===m.id);if(i<0)IDX.push(row);else IDX[i]=row;LS.set('hb.idx',IDX);
 }
 function storeLocal(m){MC[m.id]=m;LS.set('hb.m.'+m.id,m)}
-function getMatch(id){return MC[id]||LS.get('hb.m.'+id,null)}
+function getMatch(id){return zfix(MC[id]||LS.get('hb.m.'+id,null))}
 function touch(){
   const m=S.m;m.updatedAt=Date.now();storeLocal(m);
   if(m.example)return;
@@ -249,7 +266,7 @@ function oppNums(){
 function evText(e){
   const who=e.team==='us'?(e.p?pLab(e.p):'Nous'):(e.p?'Adv. n°'+e.p:'Adversaire');
   const what=e.type==='shot'?RTXT[e.res]:(e.team==='opp'&&e.type==='loss'?'Perte adverse':TYPEL[e.type]);
-  const b=[what,who];if(e.zone)b.push(e.zone);if(e.esp)b.push('espace '+e.esp);if(cz(e))b.push(GZL[cz(e)].toLowerCase());if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
+  const b=[what,who];if(e.zone)b.push((ZL[e.zone]||e.zone).toLowerCase());if(e.esp)b.push('espace '+e.esp);if(cz(e))b.push(GZL[cz(e)].toLowerCase());if(e.phase&&e.phase!=='placed'&&e.type==='shot'&&!(e.phase==='seven'&&e.zone==='7M'))b.push(PHS[e.phase]);
   return b.join(' · ');
 }
 function insights(m,L){
@@ -276,7 +293,7 @@ function csvRows(m){
   return m.events.slice().sort((a,b)=>a.ts-b.ts).map((e,i)=>{
     const num=e.team==='us'?(pById(e.p)?pById(e.p).num:''):(e.p||'');
     const gk=e.gk&&pById(e.gk)?pById(e.gk).num:'';
-    return [i+1,'',e.half,'',e.team==='us'?'Nous':'Adversaire',TYPEL[e.type],num,e.type==='shot'?RESL[e.res]:'',e.zone||'',cz(e)?GZL[cz(e)]:'',e.type==='shot'?PHL[e.phase]||'':'',e.phase==='seven'?'7m':'','','',e.team==='us'?(e.def||''):'',gk,isGkEv(e)?'onglet Gardiens':''];
+    return [i+1,'',e.half,'',e.team==='us'?'Nous':'Adversaire',TYPEL[e.type],num,e.type==='shot'?RESL[e.res]:'',ZL[e.zone]||e.zone||'',cz(e)?GZL[cz(e)]:'',e.type==='shot'?PHL[e.phase]||'':'',e.phase==='seven'?'7m':'','','',e.team==='us'?(e.def||''):'',gk,isGkEv(e)?'onglet Gardiens':''];
   });
 }
 function buildCSV(m){const q=v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return [CSVH,...csvRows(m)].map(r=>r.map(q).join(';')).join('\r\n')}
@@ -563,7 +580,7 @@ function vStats(){
   const m=S.m,u=S.ui,us=u.team==='us',sc=scoreOf(m);
   if(!u.gk||!pById(u.gk))u.gk=defaultGK();
   const loss=u.act==='loss',seven=u.phase==='seven',noGoal=loss||(u.act&&!['goal','saved'].includes(u.act));
-  const labels=ZONES.filter(z=>z[0]!=='7M').map(z=>`<text class="zl ${u.zone===z[0]?'on':''}" x="${z[2]}" y="${z[3]}">${z[0]}</text>`).join('');
+  const labels=zoneShapes(u.zone,true);
   const mk=u.xy?`<circle class="mk" cx="${u.xy.x}" cy="${u.xy.y}" r=".55"/>`:'';
   const actL=u.act?(loss?'Perte de balle':RTXT[u.act]):null;
   const recap=[actL,us&&u.p&&pById(u.p)?pLab(u.p):(!us&&u.gk&&pById(u.gk)&&!loss?'face à '+pLab(u.gk):null),seven?'Jet de 7 m':null,u.esp&&!seven?'espace '+u.esp:null,u.phase!=='placed'&&!seven&&!loss?PHS[u.phase].toLowerCase():null].filter(Boolean);
@@ -650,8 +667,8 @@ function vGkIn(){
   if(!u.gk||!pById(u.gk))u.gk=defaultGK();
   const L=evs(m,u.half).filter(isGkEv).filter(e=>e.team===u.gkTeam),on=L.filter(isOn),sv=on.filter(e=>e.res==='saved').length;
   const mine=opp&&u.gk?on.filter(e=>e.gk===u.gk):on,msv=mine.filter(e=>e.res==='saved').length;
-  const labels=ZONES.filter(z=>z[0]!=='7M').map(z=>`<text class="zl ${u.gkZone===z[0]?'on':''}" x="${z[2]}" y="${z[3]}">${z[0]}</text>`).join('');
-  const mk=u.gkXy?`<ellipse class="mk-sh" cx="${u.gkXy.x}" cy="${u.gkXy.y+.25}" rx=".8" ry=".5"/><circle class="mk ball" cx="${u.gkXy.x}" cy="${u.gkXy.y}" r=".62"/>`:'';
+  const labels=zoneShapes(u.gkSeven?null:u.gkZone,true);
+  const mk=u.gkXy?`<circle class="mk ball" cx="${u.gkXy.x}" cy="${u.gkXy.y}" r=".42"/>`:'';
   const s1=u.gkSeven||!!u.gkXy,s2=!!u.gkCage;
   const recap=[u.gkSeven?'Jet de 7 m':(u.gkZone?ZL[u.gkZone]:null),u.gkCage?GZL[u.gkCage].toLowerCase()+' (vue du tireur)':null].filter(Boolean);
   const feed=m.events.filter(isGkEv).slice(-3).reverse();
@@ -742,7 +759,7 @@ function vTactic(){
   </div>`;
 }
 
-const ZPOS={'AIL-G':[1.55,2.8],'AIL-D':[18.45,2.8],'6M-G':[5.2,7.6],'6M-C':[10,7.75],'6M-D':[14.8,7.6],'9M-G':[4.3,10.9],'9M-C':[10,10.6],'9M-D':[15.7,10.9],'LOIN':[10,13.2],'7M':[10,3.2]};
+const ZPOS={ALG:[1.45,1.65],ALD:[18.55,1.65],E12:[1.75,5.15],E56:[18.25,5.15],PVT:[10,2.3],TRAV:[10,5.75],PRES:[10,8.2],LOIN:[10,11.75],'7M':[17.6,12.7]};
 /* ---------- Espaces entre défenseurs : 0-1 … 6-0, de gauche à droite vu du tireur ---------- */
 const ESP=['0-1','1-2','2-3','3-4','4-5','5-6','6-0'];
 // Repères visuels : angles (degrés, depuis le centre du but) des 6 défenseurs d'une 0-6
@@ -775,11 +792,11 @@ function zoneMap(shots,team){
   const by={};shots.forEach(e=>{if(!e.zone)return;const z=by[e.zone]||(by[e.zone]={t:0,g:0});z.t++;if(e.res==='goal')z.g++});
   const marks=Object.entries(ZPOS).map(([k,[x,y]])=>{
     const z=by[k];
-    if(!z)return `<text class="zl" x="${x}" y="${y+.22}">${k==='7M'?'7 m':k}</text>`;
+    if(!z)return `<text class="zl" x="${x}" y="${y+.22}">${ZS[k]}</text>`;
     const r=z.g/z.t,good=team==='us'?r:1-r;
     return `<g transform="translate(${x} ${y})"><circle class="zb" r="1.22" style="fill:color-mix(in srgb,var(--good) ${Math.round(good*100)}%,var(--bad))"/><text class="zp" y=".1">${Math.round(r*100)} %</text><text class="zc" y=".72">${k==='7M'?'7 m · ':''}${z.g}/${z.t}</text></g>`;
   }).join('');
-  return courtSVG({extra:marks,label:team==='us'?'Pourcentage de réussite de nos tirs par zone':'Pourcentage de réussite des tirs adverses par zone'});
+  return courtSVG({extra:zoneShapes()+marks,label:team==='us'?'Pourcentage de réussite de nos tirs par zone':'Pourcentage de réussite des tirs adverses par zone'});
 }
 function vBilan(){
   const m=S.m,u=S.ui,L0=evs(m,u.bilPer),L=stEv(L0),LG=gkEv(L0);
@@ -833,7 +850,7 @@ function goalSVG(cells,side,view){
     const good=Math.round(100*(side==='opp'?d.s/d.t:d.g/d.t)),sat=Math.round(45+50*d.t/maxT);
     const sub=side==='opp'?`${plural(d.s,'arrêt')} · ${plural(d.g,'but')}`:`${plural(d.g,'but')} · ${plural(d.s,'arrêt')}`;
     return `<g class="gz stat"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".06" style="fill:color-mix(in srgb,color-mix(in srgb,var(--good) ${good}%,var(--bad)) ${sat}%,#161c52)"/><text class="l" x="${cx}" y="${y+.13}">${lab}</text><text class="n" x="${cx}" y="${cy+.1}">${d.t}</text><text class="s" x="${cx}" y="${y+h-.07}">${sub}</text></g>`}).join('')).join('');
-  const L=view==='gk'?'côté AIL-D':'côté AIL-G',R=view==='gk'?'côté AIL-G':'côté AIL-D';
+  const L=view==='gk'?'côté ALD':'côté ALG',R=view==='gk'?'côté ALG':'côté ALD';
   return goal3D(inner,{cls:'goalsvg',foot:true,label:'Tirs dans le but, '+(view==='gk'?'vue du gardien':'vue du tireur'),after:`<text class="g3-side" x="-0.3" y="2.3">◀ ${L}</text><text class="g3-side" x="3.3" y="2.3" text-anchor="end">${R} ▶</text>`});
 }
 function vCage(){
@@ -852,9 +869,9 @@ function vCage(){
   // terrain : bulles par zone ou par espace
   const counts=countBy(shots.filter(e=>keyOf(e)),keyOf);
   const pos=byEsp?ESPPOS:ZPOS,keys=byEsp?ESP:Object.keys(ZPOS),act=byEsp?'czEsp':'czZone';
-  const bubbles=(byEsp?espRays():'')+keys.map(k=>{const [x,y]=pos[k],n=counts[k];
-    if(!n)return `<text class="zl" x="${x}" y="${y+.22}">${k==='7M'?'7 m':k}</text>`;
-    return `<g class="czb ${cur===k?'sel':''}" data-act="${act}" data-v="${k}" transform="translate(${x} ${y})" role="button" aria-label="${nameOf(k)} : ${plural(n,'tir')}" aria-pressed="${cur===k}"><circle r="1.22"/><text class="n" y=".2">${n}</text><text class="t" y=".72">${k==='7M'?'7 m':k}</text></g>`;
+  const bubbles=(byEsp?espRays():zoneShapes())+keys.map(k=>{const [x,y]=pos[k],n=counts[k];
+    if(!n)return `<text class="zl" x="${x}" y="${y+.22}">${byEsp?k:ZS[k]}</text>`;
+    return `<g class="czb ${cur===k?'sel':''}" data-act="${act}" data-v="${k}" transform="translate(${x} ${y})" role="button" aria-label="${nameOf(k)} : ${plural(n,'tir')}" aria-pressed="${cur===k}"><circle r="1.22"/><text class="n" y=".2">${n}</text><text class="t" y=".72">${byEsp?k:ZS[k]}</text></g>`;
   }).join('');
   // résumé
   const top=topCell(cells),topG=topCell(cells,'g'),topS=topCell(cells,'s');
@@ -1019,9 +1036,9 @@ function playerSeason(pid,ms){
   });
   return R;
 }
-const STYPES=[['nine','Tirs de 9 m et de loin'],['wing','Tirs d’aile'],['six','Tirs de 6 m / pivot'],['fast','Jeu rapide'],['seven','Jets de 7 m']];
+const STYPES=[['nine','Tirs au près et de loin'],['wing','Tirs d’aile'],['six','Pivot, traverse, 1/2 et 5/6'],['fast','Jeu rapide'],['seven','Jets de 7 m']];
 const STL=Object.fromEntries(STYPES);
-function stype(e){if(e.phase==='seven'||e.zone==='7M')return 'seven';if(e.phase==='ca'||e.phase==='second'||e.phase==='quick')return 'fast';if(!e.zone)return null;if(e.zone.startsWith('AIL'))return 'wing';if(e.zone.startsWith('6M'))return 'six';return 'nine'}
+function stype(e){if(e.phase==='seven'||e.zone==='7M')return 'seven';if(e.phase==='ca'||e.phase==='second'||e.phase==='quick')return 'fast';if(!e.zone)return null;if(e.zone==='ALG'||e.zone==='ALD')return 'wing';if(e.zone==='PRES'||e.zone==='LOIN')return 'nine';return 'six'}
 function teamBanner(){return TEAM.example?`<div class="banner"><span>Effectif d’exemple pour découvrir l’outil : les fiches ne sont pas modifiables et rien n’est enregistré.</span><div class="row"><button class="btn" data-act="tgo" data-v="backup">Importer une sauvegarde</button><button class="btn primary" data-act="teamReal">${SEED.length?`Créer mon effectif (${SEED.length} joueurs)`:'Créer mon effectif'}</button></div></div>`:''}
 function pcard(p,ms,del){
   const st=playerSeason(p.id,ms),gk=p.poste==='GB',a=age(p.naissance);let k1,k2;
@@ -1359,6 +1376,10 @@ function buildMatchPdf(JS,m){
     doc.rect(x,yy,w,h,'S');
     const g=P(8.5,-.9);fill(PCOL.deep);doc.rect(g[0],g[1],3*s,.9*s,'FD');
     const a7=P(9.5,7),b7=P(10.5,7);doc.line(a7[0],a7[1],b7[0],b7[1]);
+    {const rd=a=>a*Math.PI/180,{t1,t2,r0,r1}=ZG,off=(r,a)=>[...arc(8.5,r,Math.PI-rd(a),Math.PI/2,14),...arc(11.5,r,Math.PI/2,rd(a),14)];
+     doc.setLineWidth(.18);poly(off(r0,0),'S',false);poly(off(r1,t2),'S',false);
+     [t1,t2].forEach(a=>[0,1].forEach(rt=>{const c=Math.cos(rd(a)),sn=Math.sin(rd(a)),x1=8.5-r0*c,x2=0,p1=P(rt?20-x1:x1,r0*sn),p2=P(rt?20:x2,8.5*Math.tan(rd(a)));doc.line(p1[0],p1[1],p2[0],p2[1])}));
+     F('bold',5.2,PCOL.white);ZONES.filter(z=>z[0]!=='7M'&&!(marks||[]).some(mk=>mk.k===z[0])).forEach(z=>{const q=P(ZPOS[z[0]][0],ZPOS[z[0]][1]);T(ZS[z[0]],q[0],q[1]+.8,{align:'center'})});doc.setLineWidth(.35)}
     (marks||[]).forEach(mk=>{const [cx,cy]=P(mk.x,mk.y);fill(mk.col);stroke(PCOL.white);doc.setLineWidth(.3);doc.circle(cx,cy,mk.r*s,'FD');F('bold',7,PCOL.white);T(mk.t1,cx,cy+.3,{align:'center'});F('normal',5.6,PCOL.white);T(mk.t2,cx,cy+2.7,{align:'center'})});
     return h+1.4*s;
   }
@@ -1400,7 +1421,7 @@ function buildMatchPdf(JS,m){
   const halfRow=h=>{const E0=evs(m,h),E=stEv(E0),a=shotsOf(E,'us'),b=shotsOf(E,'opp'),g=gkStat(E0,'us'),g2=gkStat(E0,'opp');return[h?HALFL[h]:{b:'Match complet'},`${goals(a)} – ${goals(b)}`,pct(goals(a),a.length),pct(goals(b),b.length),cnt(E,'us','loss'),cnt(E,'opp','loss'),pct(g.s,g.t),pct(g2.s,g2.t)]};
   y+=table(M,y,[34,20,20,20,24,22,24,22],['Période','Score','Tir MEHB','Tir adv.','Pertes MEHB','Pertes adv.','Arrêts MEHB','Arrêts adv.'],[halfRow(1),halfRow(2),halfRow(0)])+6;
   // ----- attaque et défense -----
-  const zoneMarks=(a,team)=>{const by={};a.forEach(e=>{if(!e.zone||!ZPOS[e.zone])return;const z=by[e.zone]||(by[e.zone]={t:0,g:0});z.t++;if(e.res==='goal')z.g++});return Object.entries(by).map(([k,z])=>{const r=z.g/z.t,[zx,zy]=ZPOS[k];return{x:zx,y:zy,r:1.25,col:cmix(PCOL.good,PCOL.bad,team==='us'?r:1-r),t1:`${Math.round(r*100)} %`,t2:`${k==='7M'?'7 m ':''}${z.g}/${z.t}`}})};
+  const zoneMarks=(a,team)=>{const by={};a.forEach(e=>{if(!e.zone||!ZPOS[e.zone])return;const z=by[e.zone]||(by[e.zone]={t:0,g:0});z.t++;if(e.res==='goal')z.g++});return Object.entries(by).map(([k,z])=>{const r=z.g/z.t,[zx,zy]=ZPOS[k];return{x:zx,y:zy,r:1.25,col:cmix(PCOL.good,PCOL.bad,team==='us'?r:1-r),t1:`${Math.round(r*100)} %`,t2:`${k==='7M'?'7 m ':''}${z.g}/${z.t}`,k}})};
   const phaseRows=a=>PH.map(([k,,l])=>{const x=a.filter(e=>e.phase===k);return x.length?[l,`${goals(x)}/${x.length}`,pct(goals(x),x.length)]:null}).filter(Boolean);
   const espRows=a=>a.some(e=>espOf(e))?ESP.map(k=>{const x=a.filter(e=>espOf(e)===k);return x.length?['Espace '+k,`${goals(x)}/${x.length}`,pct(goals(x),x.length)]:['Espace '+k,'–','–']}):[];
   function shotBlock(title,a,team,ag){
